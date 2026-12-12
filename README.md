@@ -17,6 +17,8 @@ PulseWatch monitora a disponibilidade e o tempo de resposta de sites e APIs. O s
 Instale **Node.js 24** e npm no Windows, Linux ou macOS. A CI usa Node 24.21.0. O SQLite vem com o Node.js. Os comandos abaixo funcionam no PowerShell, Bash e Zsh.
 
 ```sh
+git clone https://github.com/oliverzxr/pulsewatch.git
+cd pulsewatch
 npm ci
 npm run dev
 ```
