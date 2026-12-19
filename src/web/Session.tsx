@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Activity } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { Brand } from './Brand.tsx';
+import guardian from './brand/pulsewatch-symbol-light.svg?url';
+import { StateMessage } from './Visuals.tsx';
 import type { BrowserSession } from '../shared/contracts.ts';
 import { liveSource, request, sessionExpired } from './api.ts';
 import { App } from './App.tsx';
@@ -56,13 +59,13 @@ function AuthScreen({ create, registrationEnabled, onSignedIn }: {
   }
 
   return <main className="auth-page">
-    <header className="auth-masthead"><a className="brand" href="/" aria-label="PulseWatch">
-      <span className="brand-icon"><Activity size={18} /></span><span>PulseWatch</span></a>
+    <header className="auth-masthead"><Brand href="/" label="PulseWatch" />
       {registrationEnabled && <a className="auth-nav" href={`${signUp ? '/entrar' : '/cadastro'}${location.hash}`}>{signUp ? 'Entrar' : 'Criar conta'}</a>}
     </header>
     <div className="auth-layout">
       <section className="auth-panel" aria-labelledby="auth-title">
         <h1 id="auth-title">{signUp ? 'Criar conta' : 'Entrar'}</h1>
+        {!submittedEmail && registrationEnabled && <p className="auth-intro">{signUp ? 'Comece a monitorar seus serviços.' : 'Acesse seus monitores e o histórico de verificações.'}</p>}
         {submittedEmail && <p className="auth-feedback" role="status">Entre com seu e-mail e sua senha para acessar o painel.</p>}
         {!registrationEnabled && <p className="auth-feedback">Use uma conta fornecida pelo operador.</p>}
         <form key={String(signUp)} className="monitor-form auth-form" onSubmit={submit}>
@@ -74,12 +77,14 @@ function AuthScreen({ create, registrationEnabled, onSignedIn }: {
           {error && <ErrorMessage message={error} />}
           <button type="submit" className="button primary auth-submit" disabled={busy}>
             {busy ? (signUp ? 'Criando conta…' : 'Entrando…') : (signUp ? 'Criar conta' : 'Entrar')}
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </form>
       </section>
       <section className="auth-context" aria-label="Sobre o PulseWatch">
-        <p className="auth-context-title">Monitoramento HTTP</p>
-        <p>Acompanhe disponibilidade, latência e incidentes dos seus serviços.</p>
+        <img className="auth-guardian" src={guardian} width="224" height="224" alt="" />
+        <div><p className="auth-context-title">Cada verificação importa.</p>
+          <p>Monitoramento HTTP para sites e APIs.</p></div>
       </section>
     </div>
   </main>;
@@ -142,7 +147,7 @@ export function SessionGate() {
   }
 
   if (!session) return <main className="session-loading">
-    {error ? <ErrorMessage message={error} retry={refresh} /> : <p role="status">Consultando sessão…</p>}
+    {error ? <ErrorMessage message={error} retry={refresh} /> : <StateMessage loading>Consultando sessão…</StateMessage>}
   </main>;
   if (!session.user) return <AuthScreen create={window.location.pathname === '/cadastro' && session.registrationEnabled}
     registrationEnabled={session.registrationEnabled} onSignedIn={signedIn} />;

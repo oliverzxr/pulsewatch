@@ -47,6 +47,13 @@ test('exibe o estado inicial, troca de período e protege o cadastro no celular'
       contrast(input.borderTopColor, getComputedStyle(document.documentElement).backgroundColor));
   });
   expect(fieldContrast).toBeGreaterThanOrEqual(3);
+  const logos = page.locator('.brand img, .auth-guardian');
+  await expect(logos).toHaveCount(2);
+  await expect.poll(() => logos.evaluateAll((images) =>
+    images.every((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  const iconType = await page.locator('link[rel="icon"]').evaluate(async (link: HTMLLinkElement) =>
+    (await fetch(link.href)).headers.get('Content-Type'));
+  expect(iconType).toContain('image/svg+xml');
   await register(page, 'mobile@example.test');
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText('Visão geral');
@@ -61,11 +68,8 @@ test('exibe o estado inicial, troca de período e protege o cadastro no celular'
   await expect(page.getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Sem medições no período')).toBeVisible();
   const opener = page.getByRole('button', { name: 'Adicionar monitor', exact: true });
-  const titleBox = (await heading.boundingBox())!;
-  const buttonBox = (await opener.boundingBox())!;
-  expect(buttonBox.x - titleBox.x - titleBox.width).toBeLessThan(24);
-  expect(Math.abs(buttonBox.y - titleBox.y)).toBeLessThan(10);
-  await opener.click();
+  await expect(opener).toBeInViewport();
+  await opener.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Nome do monitor')).toBeFocused();
   await dialog.getByLabel('Nome do monitor').fill('Endereço interno');
@@ -75,6 +79,12 @@ test('exibe o estado inicial, troca de período e protege o cadastro no celular'
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' });
+  await nav.getByRole('link', { name: 'Incidentes' }).press('Enter');
+  await expect(page.getByText('Adicione um monitor para acompanhar incidentes.')).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await nav.getByRole('link', { name: 'Monitores' }).press('Enter');
+  await expect(page.getByText('Nenhum monitor cadastrado')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.setViewportSize({ width: 320, height: 720 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);

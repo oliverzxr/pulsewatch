@@ -1,42 +1,22 @@
 import { useState } from 'react';
-import { ArrowLeft, RotateCw } from 'lucide-react';
-import type { Check, Incident, Period } from '../shared/contracts.ts';
+import { ArrowLeft, Clock3, ListChecks, RotateCw } from 'lucide-react';
+import type { Check, Period } from '../shared/contracts.ts';
 import type { DataSource } from './api.ts';
 import { ErrorMessage } from './ErrorMessage.tsx';
 import { checkDetail, format } from './format.ts';
-import { LatencyChart, Metric, PeriodPicker, Status } from './Visuals.tsx';
-
-function DateTime({ value }: { value: number }) {
-  return <time dateTime={new Date(value).toISOString()}>{format.dateTime(value)}</time>;
-}
-
-function IncidentHistory({ incidents, now }: { incidents: Incident[]; now: number }) {
-  return <section className="panel detail-panel" aria-labelledby="incidents-title">
-    <div className="panel-heading"><div><h2 id="incidents-title">Incidentes</h2>
-      <p>Da primeira falha registrada até a primeira resposta disponível.</p></div></div>
-    {incidents.length ? <div className="history-scroll" tabIndex={0} role="region" aria-label="Lista de incidentes">
-      <table className="history-table">
-        <thead><tr><th scope="col">Início</th><th scope="col">Duração</th><th scope="col">Recuperação</th></tr></thead>
-        <tbody>{incidents.map((incident, index) => <tr key={`${incident.startedAt}-${index}`}>
-          <td><DateTime value={incident.startedAt} /></td>
-          <td>{format.duration((incident.recoveredAt ?? now) - incident.startedAt)}</td>
-          <td>{incident.recoveredAt !== null ? <DateTime value={incident.recoveredAt} /> : <span className="incident-open">Em andamento</span>}</td>
-        </tr>)}</tbody>
-      </table>
-    </div> : <p className="history-empty">Nenhum incidente registrado no período.</p>}
-  </section>;
-}
+import { IncidentHistory } from './Incidents.tsx';
+import { DateTime, LatencyChart, Metric, PeriodPicker, StateMessage, Status } from './Visuals.tsx';
 
 function CheckHistory({ checks }: { checks: Check[] }) {
   return <section className="panel detail-panel" aria-labelledby="checks-title">
     <div className="panel-heading"><div><h2 id="checks-title">Histórico de verificações</h2><p>Até 100 resultados recentes</p></div></div>
     {checks.length ? <div className="history-scroll" tabIndex={0} role="region" aria-label="Lista de verificações">
-      <table className="history-table">
+      <table className="history-table checks-table">
         <thead><tr><th scope="col">Data e hora</th><th scope="col">Estado</th><th scope="col">Resultado</th><th scope="col">Latência</th></tr></thead>
         <tbody>{checks.map((entry) => <tr key={entry.id}><td><DateTime value={entry.checkedAt} /></td>
           <td><Status status={entry.status} /></td><td>{checkDetail(entry)}</td><td>{format.latency(entry.responseMs)}</td></tr>)}</tbody>
       </table>
-    </div> : <p className="history-empty">Aguardando a primeira verificação.</p>}
+    </div> : <StateMessage icon={<ListChecks size={22} />}>Aguardando a primeira verificação.</StateMessage>}
   </section>;
 }
 
@@ -66,7 +46,7 @@ export function MonitorPage({ id, source, period, onPeriodChange, verifyMonitor 
 
   return <div className="monitor-detail">
     <a className="text-button detail-back" href="#/"><ArrowLeft size={16} /> Voltar à visão geral</a>
-    <header className="detail-header">
+    <header className="page-heading detail-header">
       <div className="detail-identity"><h1>{monitor?.name ?? 'Detalhes do monitor'}</h1>
         {monitor && <p className="detail-url">{monitor.url}</p>}</div>
       {monitor && <div className="detail-actions">
@@ -77,24 +57,26 @@ export function MonitorPage({ id, source, period, onPeriodChange, verifyMonitor 
       </div>}
     </header>
     {current && <dl className="detail-meta">
-      <div><dt>Criado em</dt><dd><DateTime value={current.monitor.createdAt} /></dd></div>
       <div><dt>Última verificação</dt><dd>{current.monitor.latest ? <DateTime value={current.monitor.latest.checkedAt} /> : '—'}</dd></div>
+      <div><dt>Resultado</dt><dd>{current.monitor.latest ? checkDetail(current.monitor.latest) : '—'}</dd></div>
       <div><dt>Intervalo</dt><dd>{format.interval(current.intervalMs)}</dd></div>
+      <div><dt>Criado em</dt><dd><DateTime value={current.monitor.createdAt} /></dd></div>
     </dl>}
     {error && <ErrorMessage message={error} retry={refresh} />}
     {actionError && <ErrorMessage message={actionError} />}
-    {!monitor && !error && <p className="history-empty" role="status">Carregando monitor…</p>}
-    {monitor && <section aria-labelledby="monitor-telemetry">
+    {!monitor && !error && <div className="panel"><StateMessage loading>Carregando monitor…</StateMessage></div>}
+    {monitor && <section className="detail-performance" aria-labelledby="monitor-telemetry">
       <div className="panel-heading performance-heading"><h2 id="monitor-telemetry">Desempenho</h2>
         <PeriodPicker period={period} onChange={onPeriodChange} /></div>
       <dl className="metrics detail-metrics" aria-label="Indicadores do monitor">
         <Metric label="Disponibilidade" value={metrics ? format.percent(metrics.up, metrics.total) : '—'} />
-        <Metric label="Latência média" value={format.latency(metrics?.responseMs)} />
+        <Metric label="Latência média" value={metrics?.responseMs == null ? '—' : <>{format.number(metrics.responseMs)} <small>ms</small></>} />
         <Metric label="Verificações" value={metrics ? format.number(metrics.total) : '—'} />
         <Metric label="Incidentes" value={data ? format.number(data.incidents.length) : '—'} />
       </dl>
       <LatencyChart key={period} data={data} period={period} loading={!data && !error} unavailable={Boolean(error && !data)} />
     </section>}
-    {data && <><IncidentHistory incidents={data.incidents} now={data.generatedAt} /><CheckHistory checks={data.checks} /></>}
+    {data && <div className="detail-history"><IncidentHistory compact incidents={data.incidents} now={data.generatedAt} /><CheckHistory checks={data.checks} /></div>}
+    {!data && current && !error && <div role="status" className="dashboard-meta"><Clock3 size={14} /> Atualizando o período selecionado…</div>}
   </div>;
 }
