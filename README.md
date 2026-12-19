@@ -9,10 +9,7 @@
 <p align="center"><strong>Cada verificação importa.</strong></p>
 <p align="center"><strong>Português (Brasil)</strong> · <a href="README.en.md" lang="en">English</a></p>
 <p align="center">
-  <a href="https://pulsewatch-six.vercel.app/" style="display:inline-flex;align-items:center;gap:.45rem;padding:.65rem 1.1rem;border:1px solid #c9c2b4;border-radius:999px;background:#f4f0e8;color:#252525;text-decoration:none;font-weight:600;">
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    Experimentar demo
-  </a><br>
+  <a href="https://pulsewatch-six.vercel.app/"><img src="docs/brand/demo-cta-pt-br.svg" alt="Experimentar demo"></a><br>
   <sub>A demonstração pública é somente leitura e usa dados simulados; a aplicação completa self-hosted roda localmente com autenticação, API e SQLite.</sub>
 </p>
 
