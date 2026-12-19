@@ -9,6 +9,7 @@ import { demoAlerts, demoDashboard, demoMonitor, demoSettings } from './fixtures
 
 const refresh = () => {};
 const source: DataSource = {
+  useUnreadAlerts: () => ({ data: { unreadCount: demoAlerts({ state: 'all' }).unreadCount }, error: '', refresh }),
   useAlerts: (query) => ({ data: demoAlerts(query), error: '', refresh }),
   useSettings: () => ({ data: demoSettings, error: '', refresh }),
   useDashboard: (period, enabled) => {

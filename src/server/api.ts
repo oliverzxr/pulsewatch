@@ -176,7 +176,7 @@ export function createApi({ store, scheduler, intervalMs, webRoot, auth, origin,
 
     const alertMatch = /^\/api\/alerts\/([1-9]\d*)$/.exec(pathname);
     const preferenceMatch = /^\/api\/settings\/monitors\/([1-9]\d*)$/.exec(pathname);
-    if (pathname === '/api/alerts' || pathname === '/api/settings' || pathname === '/api/settings/account'
+    if (pathname === '/api/alerts' || pathname === '/api/alerts/unread-count' || pathname === '/api/settings' || pathname === '/api/settings/account'
       || alertMatch || preferenceMatch) {
       const user = await auth.user(req);
       if (!user) throw new ApiError(401, 'Entre para acessar sua conta.');
@@ -210,6 +210,9 @@ export function createApi({ store, scheduler, intervalMs, webRoot, auth, origin,
   async function handleWorkspace(req: IncomingMessage, res: ServerResponse, user: SessionUser, pathname: string,
     params: URLSearchParams, alertId?: string, preferenceId?: string) {
     const workspace = store.workspace;
+    if (pathname === '/api/alerts/unread-count' && req.method === 'GET') {
+      return json(res, 200, { unreadCount: workspace.unreadCount(user.id) });
+    }
     if (pathname === '/api/alerts' && req.method === 'GET') {
       const data = workspace.alerts(user.id, alertQuery(params));
       if (!data) throw missingMonitor();

@@ -38,8 +38,13 @@ export function openWorkspaceStore(db: DatabaseSync) {
     return accountPeriod.get(owner)?.period === '7d' ? '7d' : '24h';
   }
 
+  function unreadCount(owner: string) {
+    return Number(unread.get(owner)?.total ?? 0);
+  }
+
   return {
     period,
+    unreadCount,
     settings(user: SessionUser) {
       const monitors = (preferences.all(user.id) as unknown as StoredPreference[])
         .map((item) => ({ ...item, outage: Boolean(item.outage), recovery: Boolean(item.recovery) }));
@@ -69,7 +74,7 @@ export function openWorkspaceStore(db: DatabaseSync) {
         state, state, alertPageSize + 1) as unknown as StoredAlert[];
       const page = rows.slice(0, alertPageSize).map((row) => ({ ...row, monitorActive: Boolean(row.monitorActive) }));
       return {
-        alerts: page, monitors, unreadCount: Number(unread.get(owner)?.total ?? 0),
+        alerts: page, monitors, unreadCount: unreadCount(owner),
         next: rows.length > alertPageSize ? page.at(-1)!.id : null,
       };
     },

@@ -41,16 +41,22 @@ const subscribeRoute = (change: () => void) => {
 };
 const currentHash = () => window.location.hash.slice(1);
 
-function AppHeader({ account, destination, detail }: {
-  account?: Account; destination: Destination; detail: boolean;
+function AppHeader({ account, destination, detail, unreadCount }: {
+  account?: Account; destination: Destination; detail: boolean; unreadCount: number;
 }) {
   return <header className="app-header">
     <div className="sidebar">
       <div className="sidebar-brand"><Brand href="#/" label="PulseWatch, visão geral" /></div>
       <nav className="workspace-nav" aria-label="Navegação principal">
         {destinations.map(({ path, label, icon: Icon }) => <a key={path} href={'#' + path}
+          aria-description={path === '/alertas' && unreadCount > 0
+            ? format.number(unreadCount) + (unreadCount === 1 ? ' alerta não lido' : ' alertas não lidos') : undefined}
           aria-current={destination.path === path ? (detail ? 'location' : 'page') : undefined}>
-          <Icon size={18} aria-hidden="true" />
+          <span className="nav-icon"><Icon size={18} aria-hidden="true" />
+            {path === '/alertas' && unreadCount > 0 && <span aria-hidden="true" className="nav-alert-count">
+              {unreadCount > 99 ? '99+' : format.number(unreadCount)}
+            </span>}
+          </span>
           <span>{label}</span>
         </a>)}
       </nav>
@@ -110,6 +116,7 @@ function OutageNotice({ monitors }: { monitors: MonitorSummary[] }) {
 
 export function App({ source, account }: { source: DataSource; account?: Management }) {
   const readOnly = !account;
+  const unread = source.useUnreadAlerts();
   const [period, setPeriod] = useState<Period>(account?.preferredPeriod ?? '7d');
   const [dialog, setDialog] = useState<MonitorDialog | null>(null);
   const [notice, setNotice] = useState('');
@@ -149,7 +156,7 @@ export function App({ source, account }: { source: DataSource; account?: Managem
 
   return <div className="app-shell">
     <button type="button" className="skip-control" onClick={() => main.current?.focus()}>Ir ao conteúdo</button>
-    <AppHeader account={account} destination={destination} detail={detail} />
+    <AppHeader account={account} destination={destination} detail={detail} unreadCount={unread.data?.unreadCount ?? 0} />
     <main ref={main} id="conteudo" className="workspace" tabIndex={-1}>
       {detail ? (Number.isSafeInteger(monitorId)
         ? <MonitorPage key={monitorId} id={monitorId} source={source} period={period} onPeriodChange={setPeriod}
@@ -167,7 +174,7 @@ export function App({ source, account }: { source: DataSource; account?: Managem
               {dashboardRoute && !incidents && account && <button type="button" className="button primary" onClick={add}><Plus size={17} /> Adicionar monitor</button>}
             </div>
           </header>
-          {destination.path === '/alertas' && <AlertsPage source={source} markAlert={account?.markAlert} />}
+          {destination.path === '/alertas' && <AlertsPage source={source} markAlert={account && (async (id, read) => { await account.markAlert(id, read); unread.refresh(); })} />}
           {destination.path === '/configuracoes' && <SettingsPage source={source} actions={account?.settings}
             onAccountSaved={(saved) => { account?.onAccountSaved(saved); setPeriod(saved.period); }} />}
           {dashboardRoute && <>

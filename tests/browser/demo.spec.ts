@@ -26,6 +26,7 @@ test('demo permite explorar monitores e incidentes sem API e identifica a simula
   const monitorLink = nav.getByRole('link', { name: 'Monitores' });
   const incidentsLink = nav.getByRole('link', { name: 'Incidentes' });
   await expect(nav.getByRole('link')).toHaveCount(5);
+  await expect(nav.getByRole('link', { name: 'Alertas', exact: true }).locator('.nav-alert-count')).toHaveText('4');
   await expect(overview).toHaveAttribute('aria-current', 'page');
   const workspace = (await page.getByRole('main').boundingBox())!;
   const sidebar = (await nav.boundingBox())!;
@@ -114,6 +115,16 @@ test('demo permite explorar monitores e incidentes sem API e identifica a simula
   await page.getByRole('link', { name: /Fila de eventos está indisponível/ }).click();
   await expect(page.getByText('Em andamento', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Remover|Verificar agora/ })).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Alertas', exact: true }).click();
+  await expect(page.locator('.alert-row').last()).toBeAttached();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('.alert-row').last()).toBeInViewport();
+  const scroll = await page.evaluate(() => ({
+    y: window.scrollY, remaining: document.documentElement.scrollHeight - window.innerHeight - window.scrollY,
+  }));
+  expect(scroll.y).toBeGreaterThan(0);
+  expect(Math.abs(scroll.remaining)).toBeLessThanOrEqual(1);
+  await expect(nav.getByRole('link', { name: 'Alertas', exact: true }).locator('.nav-alert-count')).toHaveText('4');
   await header.getByRole('link', { name: 'PulseWatch, visão geral' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Visão geral');
   expect(apiCalls).toEqual([]);

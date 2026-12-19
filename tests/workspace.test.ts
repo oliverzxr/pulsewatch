@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, unlinkSync, rmdirSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AlertsData, BrowserSession, CheckResult, Monitor, SettingsData } from '../src/shared/contracts.ts';
@@ -77,6 +77,9 @@ test('escopa alertas, leitura e configurações à sessão e valida origem e con
   assert.equal(alert.kind, 'outage');
   assert.equal((await client().send('/alerts')).status, 401);
   assert.equal((await client().send('/settings')).status, 401);
+  assert.equal((await client().send('/alerts/unread-count')).status, 401);
+  assert.deepEqual(await (await first.send('/alerts/unread-count')).json(), { unreadCount: 1 });
+  assert.deepEqual(await (await second.send('/alerts/unread-count')).json(), { unreadCount: 0 });
   const isolated = await (await second.send('/alerts')).json() as AlertsData;
   assert.deepEqual(isolated.alerts, []);
   assert.equal(isolated.unreadCount, 0);
@@ -140,11 +143,12 @@ test('pagina o histórico sem repetir eventos quando chega um alerta novo', asyn
   assert.deepEqual(history, history.toSorted((a, b) => b - a));
 });
 
-test('migra SQLite v3 sem recriar sessão ou checagens e mantém leitura e preferências ao reabrir', async (t) => {
+test('migra uma cópia SQLite da aplicação v1 sem recriar sessão ou checagens e mantém leitura e preferências ao reabrir', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'pulsewatch-v3-'));
   const path = join(dir, 'upgrade.sqlite');
-  const first = await testServer(t, { path });
-  t.after(async () => { await first.stop(); unlinkSync(path); rmdirSync(dir); });
+  const originalPath = join(dir, 'v1-original.sqlite');
+  const first = await testServer(t, { path: originalPath });
+  t.after(async () => { await first.stop(); unlinkSync(originalPath); unlinkSync(path); rmdirSync(dir); });
   const browser = first.client();
   const owner = await signedIn(browser, 'migracao@example.test');
   const monitor = add(first.store, owner.id, 'API legada');
@@ -156,13 +160,17 @@ test('migra SQLite v3 sem recriar sessão ou checagens e mantém leitura e prefe
     DROP TABLE alerts; DROP TABLE monitor_alert_preferences; DROP TABLE account_preferences;
     PRAGMA user_version = 3;`);
   await first.stop();
+  const original = readFileSync(originalPath);
+  copyFileSync(originalPath, path);
 
   const migrated = await testServer(t, { path, intervalMs: 300000 });
   const restored = migrated.client(browser.cookie());
   try {
     assert.equal(migrated.database.prepare('PRAGMA user_version').get()?.user_version, 4);
     assert.deepEqual((await (await restored.send('/session')).json() as BrowserSession).user, owner);
+    assert.deepEqual(migrated.store.get(owner.id, monitor.id), monitor);
     assert.deepEqual(migrated.store.history(owner.id, monitor.id), [oldCheck]);
+    assert.deepEqual(readFileSync(originalPath), original);
     assert.deepEqual((await (await restored.send('/alerts')).json() as AlertsData).alerts, []);
 
     migrated.store.record(monitor.id, check('up', from + 10));

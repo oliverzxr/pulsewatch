@@ -639,3 +639,25 @@ input::placeholder { color: var(--dim); opacity: 1; }
   .preference-form:has(button) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .preference-form > button { grid-column: 1 / -1; justify-self: start; }
 }
+
+.nav-icon { position: relative; display: inline-flex; flex: none; }
+.nav-alert-count {
+  position: absolute;
+  top: -5px;
+  left: calc(100% + 1px);
+  min-width: 15px;
+  padding: 0 3px;
+  border: 1px solid var(--control-line);
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 9px;
+  font-weight: 570;
+  line-height: 13px;
+  text-align: center;
+}
+@media (min-width: 721px) {
+  .workspace-nav a[href="#/alertas"] .nav-icon { position: static; }
+  .workspace-nav a[href="#/alertas"] { position: relative; }
+  .workspace-nav a[href="#/alertas"] .nav-alert-count { inset: 50% 10px auto auto; transform: translateY(-50%); }
+}

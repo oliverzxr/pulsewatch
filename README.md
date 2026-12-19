@@ -69,7 +69,7 @@ Defina as variáveis no processo que inicia a aplicação. Em loopback, o segred
 
 A primeira falha e a primeira recuperação de uma sequência geram alertas independentes. Verificações seguidas com o mesmo estado mantêm um único alerta por ocorrência. Os dois tipos começam habilitados. Em **Configurações**, cada monitor tem preferências próprias para indisponibilidade e recuperação. Mudanças nas preferências valem para os próximos eventos.
 
-Em **Alertas**, cada item pode ser marcado como lido ou não lido. O histórico tem filtros por monitor e leitura. Ao remover um monitor, a aplicação conserva seus alertas com o nome da época e indica que ele foi removido. A conta também permite editar o nome de exibição e o período inicial do painel.
+O contador em **Alertas** mostra os itens não lidos da conta. Cada item pode ser marcado como lido ou não lido. O histórico tem filtros por monitor e leitura. Ao remover um monitor, a aplicação conserva seus alertas com o nome da época e indica que ele foi removido. A conta também permite editar o nome de exibição e o período inicial do painel.
 
 | Rota autenticada | Uso |
 | --- | --- |

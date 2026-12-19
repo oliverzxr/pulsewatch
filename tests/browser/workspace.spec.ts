@@ -43,6 +43,7 @@ test('opera o histórico de alertas e salva configurações no celular com verif
   const alerts = nav.getByRole('link', { name: 'Alertas', exact: true });
   const settings = nav.getByRole('link', { name: 'Configurações', exact: true });
   await expect(nav.getByRole('link')).toHaveCount(5);
+  await expect(alerts.locator('.nav-alert-count')).toHaveText('1', { timeout: 15000 });
   await alerts.press('Enter');
   await expect(alerts).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Indisponibilidade', { exact: true })).toBeVisible();
@@ -52,6 +53,7 @@ test('opera o histórico de alertas e salva configurações no celular com verif
   await page.getByRole('button', { name: 'Marcar como lido', exact: true }).click();
   await expect(page.getByText('Nenhum alerta com estes filtros')).toBeVisible();
   await expect(unread).toBeFocused();
+  await expect(alerts.locator('.nav-alert-count')).toHaveCount(0);
   await page.getByRole('button', { name: 'Lidos', exact: true }).click();
   await page.getByRole('button', { name: 'Marcar como não lido', exact: true }).click();
   await expect(page.getByText('Nenhum alerta com estes filtros')).toBeVisible();
@@ -101,6 +103,11 @@ test('opera o histórico de alertas e salva configurações no celular com verif
   await expect(page.locator('.alert-row')).toHaveCount(3);
   await nav.getByRole('link', { name: 'Visão geral', exact: true }).click();
   await expect(page.getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'true');
+  await alerts.click();
+  await expect(page.locator('.alert-row')).toHaveCount(3);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('.alert-row').last()).toBeInViewport();
+  await expect(alerts.locator('.nav-alert-count')).toHaveText('3');
   await page.setViewportSize({ width: 320, height: 720 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

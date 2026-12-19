@@ -67,7 +67,7 @@ Set variables on the process that starts the app. On loopback, the generated sec
 
 The first failure and the first recovery in a sequence each generate an alert. Consecutive checks in the same state keep one alert per event. Both event types start enabled. In **Configurações**, each monitor has separate outage and recovery preferences. Changes apply to future events.
 
-Mark individual items as read or unread in **Alertas**. Filter the history by monitor or read state. Removing a monitor keeps its historical alerts under its recorded name and labels the monitor as removed. The account settings also let you change your display name and the initial dashboard period.
+The **Alertas** navigation badge shows the account’s unread count. Mark individual items as read or unread in the alert history. Filter the history by monitor or read state. Removing a monitor keeps its historical alerts under its recorded name and labels the monitor as removed. The account settings also let you change your display name and the initial dashboard period.
 
 | Authenticated route | Purpose |
 | --- | --- |

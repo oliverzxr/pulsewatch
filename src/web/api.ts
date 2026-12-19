@@ -45,6 +45,7 @@ export interface DataResult<T> {
 export interface DataSource {
   useDashboard: (period: Period, enabled: boolean) => DataResult<DashboardData>;
   useMonitor: (id: number, period: Period) => DataResult<MonitorDetails>;
+  useUnreadAlerts: () => DataResult<Pick<AlertsData, 'unreadCount'>>;
   useAlerts: (query: AlertQuery) => DataResult<AlertsData>;
   useSettings: () => DataResult<SettingsData>;
 }
@@ -123,6 +124,7 @@ function alertPath({ state, monitorId, before }: AlertQuery) {
 
 export const liveSource: DataSource = {
   useDashboard: (period, enabled) => usePolling(enabled ? `/dashboard?period=${period}` : null, dashboardInterval),
+  useUnreadAlerts: () => usePolling('/alerts/unread-count', alertsInterval),
   useAlerts: (query) => usePolling(alertPath(query), alertsInterval),
   useSettings: () => usePolling('/settings', settingsInterval),
   useMonitor: (id, period) => usePolling(`/monitors/${id}?period=${period}`, detailInterval),
