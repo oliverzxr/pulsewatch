@@ -44,6 +44,8 @@ Abra `http://127.0.0.1:4173/`. As URLs `.test`, as verificações, os incidentes
 Instale Node.js 24 e npm. O SQLite vem com o Node.js.
 
 ```sh
+git clone https://github.com/oliverzxr/pulsewatch.git
+cd pulsewatch
 npm ci
 npm run dev
 ```
