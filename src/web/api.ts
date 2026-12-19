@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { DashboardData, MonitorDetails, Period } from '../shared/contracts.ts';
+import type { AlertQuery, AlertsData, DashboardData, MonitorDetails, Period, SettingsData } from '../shared/contracts.ts';
 
 export const sessionExpired = 'pulsewatch:session-expired';
 
@@ -18,15 +18,21 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     response = await fetch(`/api${path}`, options);
   } catch (error) {
     if (options?.signal?.aborted) throw error;
-    throw new Error('Não foi possível conectar à API do PulseWatch.');
+    throw new Error('Não foi possível conectar à API do PulseWatch.', { cause: error });
   }
   if (response.status === 204) return undefined as T;
-  if (response.status === 401 && (path.startsWith('/dashboard') || path.startsWith('/monitors'))) {
+  if (response.status === 401 && !path.startsWith('/auth/')) {
     window.dispatchEvent(new Event(sessionExpired));
   }
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload === null) throw new RequestError(response.status, payload?.error ?? 'A API não respondeu como esperado.');
   return payload as T;
+}
+
+export function sendJson<T>(path: string, method: 'POST' | 'PUT' | 'PATCH', body: object) {
+  return request<T>(path, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
 }
 
 export interface DataResult<T> {
@@ -39,9 +45,11 @@ export interface DataResult<T> {
 export interface DataSource {
   useDashboard: (period: Period, enabled: boolean) => DataResult<DashboardData>;
   useMonitor: (id: number, period: Period) => DataResult<MonitorDetails>;
+  useAlerts: (query: AlertQuery) => DataResult<AlertsData>;
+  useSettings: () => DataResult<SettingsData>;
 }
 
-function usePolling<T>(path: string | null, intervalFor: (data: T) => number): DataResult<T> {
+function usePolling<T>(path: string | null, intervalFor: (data: T) => number | null): DataResult<T> {
   const [snapshot, setSnapshot] = useState<{ path: string; data: T } | null>(null);
   const [failure, setFailure] = useState<{ path: string; message: string } | null>(null);
   const [revision, setRevision] = useState(0);
@@ -103,7 +111,19 @@ const dashboardInterval = ({ monitors }: DashboardData) =>
   monitors.some(({ checking, latest }) => checking || !latest) ? 3000 : 12000;
 const detailInterval = ({ monitor }: MonitorDetails) => monitor.checking || !monitor.latest ? 3000 : 12000;
 
+const alertsInterval = () => 12000;
+const settingsInterval = () => null;
+
+function alertPath({ state, monitorId, before }: AlertQuery) {
+  const params = new URLSearchParams({ state });
+  if (monitorId !== undefined) params.set('monitorId', String(monitorId));
+  if (before !== undefined) params.set('before', String(before));
+  return '/alerts?' + params.toString();
+}
+
 export const liveSource: DataSource = {
   useDashboard: (period, enabled) => usePolling(enabled ? `/dashboard?period=${period}` : null, dashboardInterval),
+  useAlerts: (query) => usePolling(alertPath(query), alertsInterval),
+  useSettings: () => usePolling('/settings', settingsInterval),
   useMonitor: (id, period) => usePolling(`/monitors/${id}?period=${period}`, detailInterval),
 };

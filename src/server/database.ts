@@ -95,6 +95,54 @@ const authRateLimitSchema = `CREATE TABLE "rateLimit" (
   id TEXT NOT NULL PRIMARY KEY, "key" TEXT NOT NULL UNIQUE, count INTEGER NOT NULL, "lastRequest" BIGINT NOT NULL
 );`;
 
+
+const workspaceSchema = `
+  CREATE TABLE account_preferences (
+    owner_id TEXT PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+    period TEXT NOT NULL CHECK (period IN ('24h', '7d'))
+  ) STRICT;
+  CREATE TABLE monitor_alert_preferences (
+    monitor_id INTEGER PRIMARY KEY REFERENCES monitors(id) ON DELETE CASCADE,
+    outage INTEGER NOT NULL CHECK (outage IN (0, 1)),
+    recovery INTEGER NOT NULL CHECK (recovery IN (0, 1))
+  ) STRICT;
+  CREATE TABLE alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+    monitor_id INTEGER NOT NULL,
+    monitor_name TEXT NOT NULL,
+    check_id INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('outage', 'recovery')),
+    occurred_at INTEGER NOT NULL,
+    read_at INTEGER,
+    UNIQUE (monitor_id, check_id)
+  ) STRICT;
+  CREATE INDEX alerts_owner_recent ON alerts(owner_id, id DESC);
+  CREATE INDEX alerts_owner_monitor ON alerts(owner_id, monitor_id, id DESC);
+  CREATE INDEX alerts_owner_unread ON alerts(owner_id) WHERE read_at IS NULL;
+
+  -- Keep a snapshot of deleted monitors in alert history. Only append alerts for current checks.
+  CREATE TRIGGER checks_notify AFTER INSERT ON checks
+  BEGIN
+    INSERT INTO alerts (owner_id, monitor_id, monitor_name, check_id, kind, occurred_at)
+    SELECT m.owner_id, m.id, m.name, NEW.id,
+      CASE NEW.status WHEN 'down' THEN 'outage' ELSE 'recovery' END, NEW.checked_at
+    FROM monitors m
+    LEFT JOIN monitor_alert_preferences p ON p.monitor_id = m.id
+    LEFT JOIN checks previous ON previous.id = (
+      SELECT id FROM checks WHERE monitor_id = m.id AND id <> NEW.id
+      ORDER BY checked_at DESC, id DESC LIMIT 1
+    )
+    WHERE m.id = NEW.monitor_id AND m.owner_id <> '${legacyOwnerId}'
+      AND (previous.checked_at IS NULL OR previous.checked_at <= NEW.checked_at)
+      AND (
+        (NEW.status = 'down' AND previous.status IS NOT 'down' AND COALESCE(p.outage, 1) = 1)
+        OR (NEW.status = 'up' AND previous.status = 'down' AND COALESCE(p.recovery, 1) = 1)
+      )
+    ON CONFLICT (monitor_id, check_id) DO NOTHING;
+  END;
+`;
+
 export function connectDatabase(path: string) {
   return new DatabaseSync(path, { timeout: 1500, enableForeignKeyConstraints: true });
 }
@@ -106,12 +154,15 @@ export function openDatabase(path: string) {
     db.exec('BEGIN IMMEDIATE');
     try {
       const version = db.prepare('PRAGMA user_version').get()?.user_version;
-      if (version !== 0 && version !== 1 && version !== 2 && version !== 3) throw new Error(`Versão do banco incompatível: ${version}`);
+      if (typeof version !== 'number' || ![0, 1, 2, 3, 4].includes(version)) {
+        throw new Error(`Versão do banco incompatível: ${version}`);
+      }
       if (version === 0) db.exec(migration1);
       if (version === 0 || version === 1) migrateOwnership(db);
-      if (version !== 3) {
-        db.exec(authRateLimitSchema);
-        db.exec('PRAGMA user_version = 3');
+      if (version < 3) db.exec(authRateLimitSchema);
+      if (version < 4) {
+        db.exec(workspaceSchema);
+        db.exec('PRAGMA user_version = 4');
       }
       db.exec('COMMIT');
     } catch (error) {
@@ -135,7 +186,7 @@ export function claimLegacy(db: DatabaseSync, email: string) {
     return db.prepare('UPDATE monitors SET owner_id = ? WHERE owner_id = ?').run(user.id, legacyOwnerId).changes;
   } catch (error) {
     if ((error as { errcode?: number }).errcode === 2067) {
-      throw new Error('A conta de destino já tem uma URL legada cadastrada. Resolva a duplicidade e tente novamente.');
+      throw new Error('A conta de destino já tem uma URL legada cadastrada. Resolva a duplicidade e tente novamente.', { cause: error });
     }
     throw error;
   }

@@ -2,8 +2,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Check, CheckResult, Monitor, MonitorDetails, MonitorSummary, Period, Telemetry } from '../shared/contracts.ts';
 import { groupIncidents, periodWindow, summarize } from '../shared/telemetry.ts';
 import type { BucketTotals } from '../shared/telemetry.ts';
+import { openWorkspaceStore } from './workspace.ts';
 
 export interface MonitorStore {
+  workspace: ReturnType<typeof openWorkspaceStore>;
   add(ownerId: string, name: string, url: string, createdAt: number, limit: number): Monitor | 'duplicate' | 'limit';
   get(ownerId: string, id: number): Monitor | undefined;
   remove(ownerId: string, id: number): boolean;
@@ -64,6 +66,7 @@ export function openStore(db: DatabaseSync): MonitorStore {
   }
 
   return {
+    workspace: openWorkspaceStore(db),
     add: (ownerId, name, url, createdAt, limit) => {
       const added = add.get(ownerId, name, url, createdAt, ownerId, limit) as Monitor | undefined;
       return added ?? (duplicate.get(ownerId, url) ? 'duplicate' : 'limit');

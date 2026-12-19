@@ -5,10 +5,12 @@ import '@fontsource-variable/geist-mono/wght.css';
 import { App } from '../src/web/App.tsx';
 import type { DataSource } from '../src/web/api.ts';
 import '../src/web/styles.css';
-import { demoDashboard, demoMonitor } from './fixtures.ts';
+import { demoAlerts, demoDashboard, demoMonitor, demoSettings } from './fixtures.ts';
 
 const refresh = () => {};
 const source: DataSource = {
+  useAlerts: (query) => ({ data: demoAlerts(query), error: '', refresh }),
+  useSettings: () => ({ data: demoSettings, error: '', refresh }),
   useDashboard: (period, enabled) => {
     const data = useMemo(() => enabled ? demoDashboard(period) : undefined, [period, enabled]);
     return { data, error: '', refresh };

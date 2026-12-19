@@ -13,19 +13,21 @@
   <sub>Read-only mode with simulated data</sub>
 </p>
 
-PulseWatch monitors uptime and response times for websites and APIs. The dashboard brings outages to the front. Each monitor shows latency, availability, incidents, and HTTP check results.
+PulseWatch 2.0 monitors uptime and response times for websites and APIs. The dashboard surfaces outages and brings each service’s HTTP checks, incidents, and internal notifications into one workspace.
 
-![Overview with an outage alert, metrics, latency chart, and monitor list](docs/screenshots/guardian/visao-geral-desktop.png)
+![Overview with an outage alert, metrics, latency chart, and monitor list](docs/screenshots/v2/visao-geral-desktop.png)
 
-[Monitor detail](docs/screenshots/guardian/monitor.png) · [Mobile overview](docs/screenshots/guardian/visao-geral-mobile.png)
+[Alerts](docs/screenshots/v2/alertas-desktop.png) · [Mobile settings](docs/screenshots/v2/configuracoes-celular.png) · [Mobile overview](docs/screenshots/v2/visao-geral-celular.png)
 
-These captures show the local demo with simulated data and a Brazilian Portuguese interface. The public link opens the published version.
+These captures show the local v2.0.0 demo with simulated data and a Brazilian Portuguese interface. The public link opens the currently published version.
 
 ## Explore the demo
 
 - In **Visão geral** (Overview), open the unavailable monitor and switch between 24 hours and 7 days.
 - In **Monitores** (Monitors), search by name or address and open the check history.
 - In **Incidentes** (Incidents), select a monitor to see when each outage began, how long it lasted, and when it recovered.
+- In **Alertas** (Alerts), filter the history by monitor or read state.
+- In **Configurações** (Settings), view the simulated account and monitor preferences. The authenticated app allows editing.
 
 To run the static demo on loopback:
 
@@ -35,7 +37,7 @@ npm run build:demo
 npm run preview:demo
 ```
 
-Open `http://127.0.0.1:4173/`. The `.test` URLs, checks, and incidents are simulated. The static build bundles its data and runs without authentication, an API, or SQLite. The deployment configuration serves only `dist/demo/`. [Demo configuration](vercel.json)
+Open `http://127.0.0.1:4173/`. The `.test` URLs, checks, incidents, and alerts are simulated. The static build bundles its data and runs without authentication, an API, or SQLite. The deployment configuration serves only `dist/demo/`. [Demo configuration](vercel.json)
 
 ## Run the full application
 
@@ -61,6 +63,20 @@ Open `http://127.0.0.1:5173/`, create an account, and sign in. Vite forwards `/a
 
 Set variables on the process that starts the app. On loopback, the generated secret lives at `<DATABASE_PATH>.auth-key`. Keep the database and key to retain sessions across restarts. Add public addresses you are authorized to check and use URLs without secrets. The full address is stored in SQLite and displayed in the account dashboard.
 
+## Alerts and preferences
+
+The first failure and the first recovery in a sequence each generate an alert. Consecutive checks in the same state keep one alert per event. Both event types start enabled. In **Configurações**, each monitor has separate outage and recovery preferences. Changes apply to future events.
+
+Mark individual items as read or unread in **Alertas**. Filter the history by monitor or read state. Removing a monitor keeps its historical alerts under its recorded name and labels the monitor as removed. The account settings also let you change your display name and the initial dashboard period.
+
+| Authenticated route | Purpose |
+| --- | --- |
+| `GET /api/alerts` | History paginated by `before`, with optional `monitorId` and `state` filters |
+| `PATCH /api/alerts/:id` | Set read state with `{ "read": true }` or `false` |
+| `GET /api/settings` | Load the account, dashboard period, and monitor preferences |
+| `PUT /api/settings/account` | Save `name` and `period` |
+| `PUT /api/settings/monitors/:id` | Save the `outage` and `recovery` boolean values |
+
 ## Architecture and measurements
 
 - **UI and API.** The client uses React, TypeScript, and Vite. One Node.js process serves the build and HTTP API and runs the scheduler. The scheduler has four active slots and eight queue slots globally and keeps running after logout.
@@ -78,6 +94,8 @@ Sessions use `HttpOnly`, `SameSite=Lax` cookies with the `Secure` flag over HTTP
 
 To provision an account, supply the password through standard input from a hidden prompt to `npm run account -- create "Operator" operator@example.com`. Use the same `DATABASE_PATH` as the app.
 
+The migration from SQLite schema version 3 to 4 adds preferences and alert history in one transaction. Existing sessions, monitors, and checks stay in the database. Alert history starts with transitions observed after the update.
+
 When migrating from the MVP, monitor and check IDs are retained under the reserved `pulsewatch-legacy` owner. Create the destination account, back up the database, and run `npm run account -- claim-legacy operator@example.com`. The transfer is atomic and stops on duplicate URLs.
 
 </details>
@@ -93,7 +111,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The Node suite covers authentication, account isolation, persistence, scheduling, checks, and metrics. Playwright runs both builds on loopback, with in-memory SQLite for the full server. The optional public endpoint check runs when `PULSEWATCH_TEST_URL` is set. On Windows, `PLAYWRIGHT_CHANNEL=msedge` selects the installed Edge browser. [CI workflow](.github/workflows/ci.yml)
+The Node suite covers authentication, isolation, persistence, migrations, scheduling, checks, and alerts. Playwright runs both builds on loopback and tests outage and recovery transitions with synthetic checks and in-memory SQLite. The optional public endpoint check runs when `PULSEWATCH_TEST_URL` is set. On Windows, `PLAYWRIGHT_CHANNEL=msedge` selects the installed Edge browser. [CI workflow](.github/workflows/ci.yml)
 
 ## License
 

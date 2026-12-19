@@ -25,7 +25,7 @@ test('demo permite explorar monitores e incidentes sem API e identifica a simula
   const overview = nav.getByRole('link', { name: 'Visão geral' });
   const monitorLink = nav.getByRole('link', { name: 'Monitores' });
   const incidentsLink = nav.getByRole('link', { name: 'Incidentes' });
-  await expect(nav.getByRole('link')).toHaveCount(3);
+  await expect(nav.getByRole('link')).toHaveCount(5);
   await expect(overview).toHaveAttribute('aria-current', 'page');
   const workspace = (await page.getByRole('main').boundingBox())!;
   const sidebar = (await nav.boundingBox())!;
@@ -60,6 +60,18 @@ test('demo permite explorar monitores e incidentes sem API e identifica a simula
   await expect(page.getByText('Em andamento', { exact: true })).toBeVisible();
   await monitorSelection.selectOption({ label: 'Documentação' });
   await expect(page.getByText('Nenhum incidente registrado no período.')).toBeVisible();
+  await nav.getByRole('link', { name: 'Alertas', exact: true }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Alertas');
+  await expect(page.getByText('Indisponibilidade', { exact: true }).first()).toBeVisible();
+  await page.getByRole('combobox', { name: 'Monitor', exact: true }).selectOption({ label: 'Documentação' });
+  await expect(page.getByText('Nenhum alerta com estes filtros')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Marcar como/ })).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Configurações', exact: true }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Configurações');
+  await expect(page.getByText('operador@pulsewatch.test', { exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Salvar/ })).toHaveCount(0);
+  await expect(banner).toBeVisible();
   await overview.press('Enter');
   await page.getByRole('link', { name: 'API de pagamentos' }).click();
   await expect(page).toHaveURL(/#\/monitores\/1$/);
@@ -107,5 +119,7 @@ test('demo permite explorar monitores e incidentes sem API e identifica a simula
   expect(apiCalls).toEqual([]);
   expect(errors).toEqual([]);
   expect((await request.get(`${demoUrl}/api/dashboard`)).status()).toBe(404);
+  expect((await request.get(demoUrl + '/api/settings')).status()).toBe(404);
+  expect((await request.get(demoUrl + '/api/alerts')).status()).toBe(404);
   expect((await request.post(`${demoUrl}/api/monitors`)).status()).toBe(404);
 });

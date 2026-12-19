@@ -20,5 +20,9 @@ export default defineConfig({
     command: 'npm run preview:demo -- --port 4174',
     url: 'http://127.0.0.1:4174/',
     timeout: 20000,
+  }, {
+    command: 'node tests/browser/workspace-server.ts',
+    url: 'http://127.0.0.1:3302/api/health',
+    timeout: 20000,
   }],
 });

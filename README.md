@@ -13,19 +13,21 @@
   <sub>Modo somente leitura com dados simulados</sub>
 </p>
 
-PulseWatch monitora a disponibilidade e o tempo de resposta de sites e APIs. O painel destaca indisponibilidades. Cada monitor reúne latência, disponibilidade, incidentes e os resultados das verificações HTTP.
+O PulseWatch 2.0 monitora a disponibilidade e o tempo de resposta de sites e APIs. O painel destaca indisponibilidades e reúne as verificações HTTP, os incidentes e as notificações internas de cada serviço.
 
-![Visão geral com alerta de indisponibilidade, indicadores, curva de latência e lista de monitores](docs/screenshots/guardian/visao-geral-desktop.png)
+![Visão geral com alerta de indisponibilidade, indicadores, curva de latência e lista de monitores](docs/screenshots/v2/visao-geral-desktop.png)
 
-[Detalhes do monitor](docs/screenshots/guardian/monitor.png) · [Visão geral no celular](docs/screenshots/guardian/visao-geral-mobile.png)
+[Alertas](docs/screenshots/v2/alertas-desktop.png) · [Configurações no celular](docs/screenshots/v2/configuracoes-celular.png) · [Visão geral no celular](docs/screenshots/v2/visao-geral-celular.png)
 
-Capturas da demonstração local com dados simulados. O link público abre a versão publicada.
+Capturas da demonstração local da v2.0.0 com dados simulados. O link público abre a versão atualmente publicada.
 
 ## Explorar a demonstração
 
 - Em **Visão geral**, abra o monitor indisponível e alterne entre 24 horas e 7 dias.
 - Em **Monitores**, busque pelo nome ou endereço e abra o histórico de verificações.
 - Em **Incidentes**, selecione um monitor para ver início, duração e recuperação das falhas.
+- Em **Alertas**, filtre o histórico por monitor ou estado de leitura.
+- Em **Configurações**, consulte as preferências simuladas da conta e dos monitores. A aplicação autenticada permite editá-las.
 
 Para rodar a demonstração estática em loopback:
 
@@ -35,7 +37,7 @@ npm run build:demo
 npm run preview:demo
 ```
 
-Abra `http://127.0.0.1:4173/`. As URLs `.test`, as verificações e os incidentes são simulados. O build estático usa dados embutidos e funciona sem autenticação, API ou SQLite. A configuração de publicação serve apenas `dist/demo/`. [Configuração da demo](vercel.json)
+Abra `http://127.0.0.1:4173/`. As URLs `.test`, as verificações, os incidentes e os alertas são simulados. O build estático usa dados embutidos e funciona sem autenticação, API ou SQLite. A configuração de publicação serve apenas `dist/demo/`. [Configuração da demo](vercel.json)
 
 ## Executar a aplicação completa
 
@@ -61,6 +63,20 @@ Abra `http://127.0.0.1:5173/`, crie uma conta e entre. O Vite encaminha `/api` �
 
 Defina as variáveis no processo que inicia a aplicação. Em loopback, o segredo gerado fica em `<DATABASE_PATH>.auth-key`. Preserve o banco e a chave para manter sessões entre reinícios. Cadastre endereços públicos que você tem autorização para consultar e use URLs sem segredos. O endereço completo fica no banco e aparece no painel da conta.
 
+## Alertas e preferências
+
+A primeira falha e a primeira recuperação de uma sequência geram alertas independentes. Verificações seguidas com o mesmo estado mantêm um único alerta por ocorrência. Os dois tipos começam habilitados. Em **Configurações**, cada monitor tem preferências próprias para indisponibilidade e recuperação. Mudanças nas preferências valem para os próximos eventos.
+
+Em **Alertas**, cada item pode ser marcado como lido ou não lido. O histórico tem filtros por monitor e leitura. Ao remover um monitor, a aplicação conserva seus alertas com o nome da época e indica que ele foi removido. A conta também permite editar o nome de exibição e o período inicial do painel.
+
+| Rota autenticada | Uso |
+| --- | --- |
+| `GET /api/alerts` | Histórico paginado por `before`, com filtros opcionais `monitorId` e `state` |
+| `PATCH /api/alerts/:id` | Salva o estado de leitura com `{ "read": true }` ou `false` |
+| `GET /api/settings` | Carrega a conta, o período e as preferências dos monitores |
+| `PUT /api/settings/account` | Salva `name` e `period` |
+| `PUT /api/settings/monitors/:id` | Salva os booleanos `outage` e `recovery` |
+
 ## Arquitetura e medições
 
 - **Interface e API.** React, TypeScript e Vite no cliente. Um processo Node.js serve o build, a API HTTP e o agendador. O agendador mantém quatro vagas de execução e oito de fila globalmente e continua após o logout.
@@ -78,6 +94,8 @@ As sessões usam cookies `HttpOnly`, `SameSite=Lax` e `Secure` em HTTPS. As senh
 
 Para provisionar uma conta, envie a senha por entrada padrão, a partir de um prompt oculto, para `npm run account -- create "Operador" operador@example.com`. Use o mesmo `DATABASE_PATH` da aplicação.
 
+A migração da versão 3 do esquema SQLite para a 4 adiciona as preferências e o histórico de alertas em uma transação. As sessões, os monitores e as verificações existentes permanecem no banco. O histórico de alertas começa nas transições observadas após a atualização.
+
 Na migração do MVP, monitores e verificações permanecem com seus IDs sob o titular reservado `pulsewatch-legacy`. Crie a conta de destino, faça backup do banco e execute `npm run account -- claim-legacy operador@example.com`. A transferência é atômica e para se houver uma URL duplicada.
 
 </details>
@@ -93,7 +111,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-A suíte Node cobre autenticação, isolamento de contas, persistência, agendamento, verificações e métricas. O Playwright roda os dois builds em loopback, com SQLite em memória para o servidor completo. A verificação opcional de um destino público só roda quando `PULSEWATCH_TEST_URL` está definida. No Windows, `PLAYWRIGHT_CHANNEL=msedge` seleciona o Edge instalado. [Fluxo de CI](.github/workflows/ci.yml)
+A suíte Node cobre autenticação, isolamento, persistência, migrações, agendamento, verificações e alertas. O Playwright roda os dois builds em loopback e testa as transições de indisponibilidade e recuperação com verificações sintéticas e SQLite em memória. A verificação opcional de um destino público só roda quando `PULSEWATCH_TEST_URL` está definida. No Windows, `PLAYWRIGHT_CHANNEL=msedge` seleciona o Edge instalado. [Fluxo de CI](.github/workflows/ci.yml)
 
 ## Licença
 

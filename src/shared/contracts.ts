@@ -2,7 +2,7 @@ export type CheckError = 'http' | 'timeout' | 'dns' | 'network' | 'blocked' | 'r
 
 export interface SessionUser { id: string; name: string; email: string }
 
-export interface BrowserSession { user: SessionUser | null; registrationEnabled: boolean }
+export interface BrowserSession { user: SessionUser | null; registrationEnabled: boolean; preferredPeriod?: Period }
 
 export interface CheckResult {
   status: 'up' | 'down';
@@ -58,4 +58,50 @@ export interface MonitorDetails extends Telemetry {
   intervalMs: number;
   checks: Check[];
   incidents: Incident[];
+}
+
+export type AlertKind = 'outage' | 'recovery';
+export type AlertReadFilter = 'all' | 'unread' | 'read';
+export const alertPageSize = 25;
+
+export interface AlertQuery {
+  monitorId?: number;
+  state: AlertReadFilter;
+  before?: number;
+}
+
+export interface AlertMonitor {
+  id: number;
+  name: string;
+  active: boolean;
+}
+
+export interface MonitorAlertPreference {
+  id: number;
+  name: string;
+  outage: boolean;
+  recovery: boolean;
+}
+
+export interface Alert {
+  id: number;
+  monitorId: number;
+  monitorName: string;
+  kind: AlertKind;
+  occurredAt: number;
+  readAt: number | null;
+  monitorActive: boolean;
+}
+
+export interface AlertsData {
+  alerts: Alert[];
+  monitors: AlertMonitor[];
+  unreadCount: number;
+  next: number | null;
+}
+
+export interface SettingsData {
+  user: SessionUser;
+  period: Period;
+  monitors: MonitorAlertPreference[];
 }

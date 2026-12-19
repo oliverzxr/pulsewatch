@@ -1,4 +1,5 @@
-import type { Check, DashboardData, MonitorDetails, MonitorSummary, Period } from '../src/shared/contracts.ts';
+import { alertPageSize } from '../src/shared/contracts.ts';
+import type { Alert, AlertQuery, AlertsData, Check, DashboardData, MonitorDetails, MonitorSummary, Period, SettingsData } from '../src/shared/contracts.ts';
 import { groupIncidents, periodWindow, summarize } from '../src/shared/telemetry.ts';
 import type { BucketTotals } from '../src/shared/telemetry.ts';
 
@@ -65,5 +66,39 @@ export function demoMonitor(id: number, period: Period): MonitorDetails | undefi
     ...telemetry(period, fixture.checks), monitor: fixture.monitor, intervalMs,
     checks: fixture.checks.slice(-100).reverse(),
     incidents: fixture.incidents.filter(({ recoveredAt }) => recoveredAt === null || recoveredAt >= start),
+  };
+}
+
+export const demoSettings: SettingsData = {
+  user: { id: 'demo', name: 'Operador de demonstração', email: 'operador@pulsewatch.test' },
+  period: '7d',
+  monitors: fixtures.map(({ monitor: { id, name } }) => ({
+    id, name, outage: id !== 3, recovery: id !== 2 && id !== 3,
+  })),
+};
+
+const demoEvents: Alert[] = fixtures.flatMap(({ monitor, incidents }, index) => {
+  const preference = demoSettings.monitors[index];
+  const base = { monitorId: monitor.id, monitorName: monitor.name, monitorActive: true };
+  return incidents.flatMap(({ startedAt, recoveredAt }) => {
+    const events: Omit<Alert, 'id' | 'readAt'>[] = [];
+    if (preference.outage) events.push({ ...base, kind: 'outage', occurredAt: startedAt });
+    if (preference.recovery && recoveredAt !== null) events.push({ ...base, kind: 'recovery', occurredAt: recoveredAt });
+    return events;
+  });
+}).sort((a, b) => a.occurredAt - b.occurredAt)
+  .map((event, index, events) => ({ ...event, id: index + 1, readAt: index < events.length - 4 ? event.occurredAt + hour : null }))
+  .reverse();
+
+export function demoAlerts({ monitorId, state, before }: AlertQuery): AlertsData {
+  const matching = demoEvents.filter((event) =>
+    (monitorId === undefined || event.monitorId === monitorId)
+    && (before === undefined || event.id < before)
+    && (state === 'all' || (event.readAt === null) === (state === 'unread')));
+  const alerts = matching.slice(0, alertPageSize);
+  return {
+    alerts, monitors: fixtures.map(({ monitor }) => ({ id: monitor.id, name: monitor.name, active: true })),
+    unreadCount: demoEvents.filter(({ readAt }) => readAt === null).length,
+    next: matching.length > alertPageSize ? alerts.at(-1)!.id : null,
   };
 }

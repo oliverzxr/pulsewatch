@@ -28,7 +28,7 @@ test('migração conserva IDs e histórico e só libera o legado após transfer�
 
   const { client, store, database, stop } = await testServer(t, { path });
   t.after(async () => { await stop(); unlinkSync(path); rmdirSync(dir); });
-  assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 3);
+  assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 4);
   assert.equal(store.history(legacyOwnerId, 41)[0]?.id, 77);
   assert.equal(store.history(legacyOwnerId, 41)[0]?.responseMs, 53);
   assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);

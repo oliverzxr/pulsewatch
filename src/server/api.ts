@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import type { DashboardData, MonitorDetails } from '../shared/contracts.ts';
+import type { AlertQuery, DashboardData, MonitorDetails, SessionUser } from '../shared/contracts.ts';
 import { credentials, registration } from './auth.ts';
 import type { AuthAction, AuthService } from './auth.ts';
 import type { Scheduler } from './scheduler.ts';
@@ -24,6 +24,19 @@ function selectedPeriod(params: URLSearchParams) {
   if (period !== '24h' && period !== '7d') throw new ApiError(400, 'Período inválido.');
   return period;
 }
+function optionalId(value: string | null) {
+  if (value === null) return undefined;
+  const id = Number(value);
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(id)) throw new ApiError(400, 'Identificador inválido.');
+  return id;
+}
+
+function alertQuery(params: URLSearchParams): AlertQuery {
+  const state = params.get('state') ?? 'all';
+  if (state !== 'all' && state !== 'unread' && state !== 'read') throw new ApiError(400, 'Estado de leitura inválido.');
+  return { state, monitorId: optionalId(params.get('monitorId')), before: optionalId(params.get('before')) };
+}
+
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.woff': 'font/woff',
@@ -143,7 +156,11 @@ export function createApi({ store, scheduler, intervalMs, webRoot, auth, origin,
       return json(res, 200, { status: 'ok' });
     }
     if (pathname === '/api/session' && method === 'GET') {
-      return json(res, 200, { user: await auth.user(req), registrationEnabled: auth.registrationEnabled });
+      const user = await auth.user(req);
+      return json(res, 200, {
+        user, registrationEnabled: auth.registrationEnabled,
+        ...(user ? { preferredPeriod: store.workspace.period(user.id) } : {}),
+      });
     }
     if (method === 'POST' && pathname === '/api/auth/sign-up/email') return handleAuth('sign-up/email', req, res);
     if (method === 'POST' && pathname === '/api/auth/sign-in/email') return handleAuth('sign-in/email', req, res);
@@ -155,6 +172,16 @@ export function createApi({ store, scheduler, intervalMs, webRoot, auth, origin,
       if (!user) throw new ApiError(401, 'Entre para acessar sua conta.');
       if (method !== 'GET' && method !== 'HEAD') limitWrite(user.id, res);
       return handleMonitors(req, res, user.id, pathname, searchParams, match);
+    }
+
+    const alertMatch = /^\/api\/alerts\/([1-9]\d*)$/.exec(pathname);
+    const preferenceMatch = /^\/api\/settings\/monitors\/([1-9]\d*)$/.exec(pathname);
+    if (pathname === '/api/alerts' || pathname === '/api/settings' || pathname === '/api/settings/account'
+      || alertMatch || preferenceMatch) {
+      const user = await auth.user(req);
+      if (!user) throw new ApiError(401, 'Entre para acessar sua conta.');
+      if (method !== 'GET' && method !== 'HEAD') limitWrite(user.id, res);
+      return handleWorkspace(req, res, user, pathname, searchParams, alertMatch?.[1], preferenceMatch?.[1]);
     }
 
     if (webRoot && (method === 'GET' || method === 'HEAD')) {
@@ -178,6 +205,47 @@ export function createApi({ store, scheduler, intervalMs, webRoot, auth, origin,
       }
     }
     throw new ApiError(404, 'Rota não encontrada.');
+  }
+
+  async function handleWorkspace(req: IncomingMessage, res: ServerResponse, user: SessionUser, pathname: string,
+    params: URLSearchParams, alertId?: string, preferenceId?: string) {
+    const workspace = store.workspace;
+    if (pathname === '/api/alerts' && req.method === 'GET') {
+      const data = workspace.alerts(user.id, alertQuery(params));
+      if (!data) throw missingMonitor();
+      return json(res, 200, data);
+    }
+    if (alertId && req.method === 'PATCH') {
+      const id = Number(alertId);
+      const { read } = await readJson(req);
+      if (typeof read !== 'boolean') throw new ApiError(400, 'Informe o estado de leitura.');
+      if (!Number.isSafeInteger(id) || !workspace.markAlert(user.id, id, read)) {
+        throw new ApiError(404, 'Alerta não encontrado.');
+      }
+      return res.writeHead(204).end();
+    }
+    if (pathname === '/api/settings' && req.method === 'GET') {
+      return json(res, 200, workspace.settings(user));
+    }
+    if (pathname === '/api/settings/account' && req.method === 'PUT') {
+      const input = await readJson(req);
+      const name = typeof input.name === 'string' ? input.name.trim() : '';
+      if (name.length < 2 || name.length > 80) throw new ApiError(400, 'Informe um nome de 2 a 80 caracteres.');
+      if (input.period !== '24h' && input.period !== '7d') throw new ApiError(400, 'Período inválido.');
+      const saved = workspace.saveAccount(user.id, name, input.period);
+      if (!saved) throw new ApiError(401, 'Entre para acessar sua conta.');
+      return json(res, 200, { user: saved, period: input.period });
+    }
+    if (preferenceId && req.method === 'PUT') {
+      const id = Number(preferenceId);
+      const { outage, recovery } = await readJson(req);
+      if (typeof outage !== 'boolean' || typeof recovery !== 'boolean') {
+        throw new ApiError(400, 'Informe as preferências de indisponibilidade e recuperação.');
+      }
+      if (!Number.isSafeInteger(id) || !workspace.saveMonitor(user.id, id, outage, recovery)) throw missingMonitor();
+      return res.writeHead(204).end();
+    }
+    throw new ApiError(405, 'Método não permitido.');
   }
 
   async function handleMonitors(req: IncomingMessage, res: ServerResponse, owner: string, pathname: string,

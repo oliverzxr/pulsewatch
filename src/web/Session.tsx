@@ -5,15 +5,19 @@ import { Brand } from './Brand.tsx';
 import guardian from './brand/pulsewatch-symbol-light.svg?url';
 import { StateMessage } from './Visuals.tsx';
 import type { BrowserSession } from '../shared/contracts.ts';
-import { liveSource, request, sessionExpired } from './api.ts';
+import { liveSource, request, sendJson, sessionExpired } from './api.ts';
 import { App } from './App.tsx';
 import type { MonitorDialog } from './App.tsx';
+import type { SettingsActions, SavedAccount } from './Settings.tsx';
 import { CreateMonitor, RemoveMonitor } from './Dialogs.tsx';
 import { ErrorMessage } from './ErrorMessage.tsx';
 
-const submitJson = (path: string, body: object) => request<void>(path, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-});
+const submitJson = (path: string, body: object) => sendJson<void>(path, 'POST', body);
+const settings: SettingsActions = {
+  saveAccount: (name, period) => sendJson<SavedAccount>('/settings/account', 'PUT', { name, period }),
+  saveMonitor: (id, outage, recovery) => sendJson<void>('/settings/monitors/' + id, 'PUT', { outage, recovery }),
+};
+const markAlert = (id: number, read: boolean) => sendJson<void>('/alerts/' + id, 'PATCH', { read });
 
 const verifyMonitor = (id: number) => request<void>(`/monitors/${id}/check`, { method: 'POST' });
 
@@ -152,6 +156,9 @@ export function SessionGate() {
   if (!session.user) return <AuthScreen create={window.location.pathname === '/cadastro' && session.registrationEnabled}
     registrationEnabled={session.registrationEnabled} onSignedIn={signedIn} />;
   return <App key={session.user.id} source={liveSource} account={{
-    user: session.user, onLogout: signOut, verifyMonitor, renderDialog: monitorDialog,
+    user: session.user, preferredPeriod: session.preferredPeriod ?? '24h',
+    onLogout: signOut, verifyMonitor, renderDialog: monitorDialog, markAlert, settings,
+    onAccountSaved: ({ user, period }) => setSession((current) =>
+      current?.user?.id === user.id ? { ...current, user, preferredPeriod: period } : current),
   }} />;
 }
